@@ -2,8 +2,8 @@
  * Author: Nikolay Dvurechensky
  * Site: https://dvurechensky.pro/
  * Gmail: dvurechenskysoft@gmail.com
- * Last Updated: 05 декабря 2026 11:28:33
- * Version: 1.0.253
+ * Last Updated: 06 декабря 2026 09:07:53
+ * Version: 1.0.254
  */
 
 namespace LizeriumFindChanges.Components
