@@ -2,11 +2,12 @@
  * Author: Nikolay Dvurechensky
  * Site: https://dvurechensky.pro/
  * Gmail: dvurechenskysoft@gmail.com
- * Last Updated: 09 декабря 2026 12:10:25
- * Version: 1.0.257
+ * Last Updated: 10 декабря 2026 06:53:10
+ * Version: 1.0.258
  */
 
 using LizeriumFindChanges.Components;
+using System.IO.Enumeration;
 
 namespace LizeriumFindChanges.Services
 {
@@ -44,10 +45,10 @@ namespace LizeriumFindChanges.Services
         /// <param name="outputDir">Куда копировать новые файлы</param>
         public async Task ExtractMissingFilesFromBeforeAsync(string beforeDir, string afterDir, string outputDir)
         {
-            var beforeFiles = Directory.GetFiles(beforeDir, "*", SearchOption.AllDirectories)
-                .ToDictionary(f => f.Replace(beforeDir, "").TrimStart(Path.DirectorySeparatorChar), f => f);
+            var beforeFiles = EnumerateGamePaths(beforeDir, directories: false)
+                .ToDictionary(f => Path.GetRelativePath(beforeDir, f), f => f);
 
-            var afterFiles = Directory.GetFiles(afterDir, "*", SearchOption.AllDirectories)
+            var afterFiles = EnumerateGamePaths(afterDir, directories: false)
                 .ToHashSet();
 
             int index = 0;
@@ -122,11 +123,11 @@ namespace LizeriumFindChanges.Services
         /// <returns>List<FileChange></returns>
         private async Task<List<FileChange>> CompareFiles(string beforeDir, string afterDir)
         {
-            var beforeFiles = Directory.GetFiles(beforeDir, "*", SearchOption.AllDirectories)
-                .ToDictionary(f => f.Replace(beforeDir, "").TrimStart(Path.DirectorySeparatorChar), f => f);
+            var beforeFiles = EnumerateGamePaths(beforeDir, directories: false)
+                .ToDictionary(f => Path.GetRelativePath(beforeDir, f), f => f);
 
-            var afterFiles = Directory.GetFiles(afterDir, "*", SearchOption.AllDirectories)
-                .ToDictionary(f => f.Replace(afterDir, "").TrimStart(Path.DirectorySeparatorChar), f => f);
+            var afterFiles = EnumerateGamePaths(afterDir, directories: false)
+                .ToDictionary(f => Path.GetRelativePath(afterDir, f), f => f);
 
             var result = new List<FileChange>();
 
@@ -222,11 +223,11 @@ namespace LizeriumFindChanges.Services
         {
             var changes = new List<FileChange>();
 
-            var beforeDirs = Directory.GetDirectories(beforeDir, "*", SearchOption.AllDirectories)
-                .Select(d => d.Replace(beforeDir, "").TrimStart(Path.DirectorySeparatorChar)).ToHashSet();
+            var beforeDirs = EnumerateGamePaths(beforeDir, directories: true)
+                .Select(d => Path.GetRelativePath(beforeDir, d)).ToHashSet();
 
-            var afterDirs = Directory.GetDirectories(afterDir, "*", SearchOption.AllDirectories)
-                .Select(d => d.Replace(afterDir, "").TrimStart(Path.DirectorySeparatorChar)).ToHashSet();
+            var afterDirs = EnumerateGamePaths(afterDir, directories: true)
+                .Select(d => Path.GetRelativePath(afterDir, d)).ToHashSet();
 
             foreach (var dir in afterDirs.Except(beforeDirs))
             {
@@ -241,5 +242,26 @@ namespace LizeriumFindChanges.Services
             return changes;
         }
 
+        private static IEnumerable<string> EnumerateGamePaths(string root, bool directories)
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = 0,
+                IgnoreInaccessible = false
+            };
+
+            return new FileSystemEnumerable<string>(root,
+                (ref FileSystemEntry entry) => entry.ToFullPath(), options)
+            {
+                ShouldRecursePredicate = (ref FileSystemEntry entry) => !IsWorkingMetadata(entry.FileName),
+                ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                    entry.IsDirectory == directories && !IsWorkingMetadata(entry.FileName)
+            };
+        }
+
+        private static bool IsWorkingMetadata(ReadOnlySpan<char> name) =>
+            name.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals(".lanceredit", StringComparison.OrdinalIgnoreCase);
     }
 }
