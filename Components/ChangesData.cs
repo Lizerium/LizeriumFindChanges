@@ -2,8 +2,8 @@
  * Author: Nikolay Dvurechensky
  * Site: https://dvurechensky.pro/
  * Gmail: dvurechenskysoft@gmail.com
- * Last Updated: 29 декабря 2026 14:40:16
- * Version: 1.0.276
+ * Last Updated: 30 декабря 2026 06:52:48
+ * Version: 1.0.277
  */
 
 namespace LizeriumFindChanges.Components
@@ -28,24 +28,17 @@ namespace LizeriumFindChanges.Components
             var UnchangedIsDir = Files.Where(f => f.Type == ChangeType.Unchanged && f.IsDirectory).ToArray();
             var Unchanged = Files.Where(f => f.Type == ChangeType.Unchanged && !f.IsDirectory).ToArray();
 
-            var res = "{\"AddedDirectory\":[" +
-                string.Join(",", AddedIsDir.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"AddedFiles\":[" +
-                string.Join(",", Added.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"DeletedDirectory\":[" +
-                string.Join(",", DeletedIsDir.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"DeletedFiles\":[" +
-                string.Join(",", Deleted.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"ChangedDirectory\":[" +
-                string.Join(",", ChangedIsDir.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"ChangedFiles\":[" +
-                string.Join(",", Changed.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"RetranslateDirectory\":[" +
-                string.Join(",", RetranslateIsDir.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "], \"RetranslateFiles\":[" +
-                string.Join(",", RetranslateIsDir.Select(f => "\"" + f.Path.Replace("\\", "\\\\") + "\"").ToArray()) +
-                "]}";
-
+            var res = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                AddedDirectory = AddedIsDir.Select(f => f.Path),
+                AddedFiles = Added.Select(f => f.Path),
+                DeletedDirectory = DeletedIsDir.Select(f => f.Path),
+                DeletedFiles = Deleted.Select(f => f.Path),
+                ChangedDirectory = ChangedIsDir.Select(f => f.Path),
+                ChangedFiles = Changed.Select(f => f.Path),
+                RetranslateDirectory = RetranslateIsDir.Select(f => f.Path),
+                RetranslateFiles = Retranslate.Select(f => f.Path),
+            });
             return res;
         }
     }

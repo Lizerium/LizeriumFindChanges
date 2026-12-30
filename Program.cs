@@ -2,8 +2,8 @@
  * Author: Nikolay Dvurechensky
  * Site: https://dvurechensky.pro/
  * Gmail: dvurechenskysoft@gmail.com
- * Last Updated: 29 декабря 2026 14:40:16
- * Version: 1.0.276
+ * Last Updated: 30 декабря 2026 06:52:48
+ * Version: 1.0.277
  */
 
 using System.Diagnostics;
@@ -11,6 +11,16 @@ using System.Text.Json;
 
 using LizeriumFindChanges.Components;
 using LizeriumFindChanges.Services;
+
+// Build the same manifest without staging a second copy of the changed files.
+if (args.Length != 0 && args[0] == "--manifest-only")
+{
+    if (args.Length != 4 || !Directory.Exists(args[1]) || !Directory.Exists(args[2]))
+        throw new ArgumentException("--manifest-only BEFORE AFTER OUTPUT");
+    var comparison = await new CompareService().CompareAndLogChangesExtended(args[1], args[2], detectMoves: false);
+    await File.WriteAllTextAsync(args[3], comparison.ToString());
+    return;
+}
 
 const string configFileName = "config.json";
 

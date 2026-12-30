@@ -2,8 +2,8 @@
  * Author: Nikolay Dvurechensky
  * Site: https://dvurechensky.pro/
  * Gmail: dvurechenskysoft@gmail.com
- * Last Updated: 29 декабря 2026 14:40:16
- * Version: 1.0.276
+ * Last Updated: 30 декабря 2026 06:52:48
+ * Version: 1.0.277
  */
 
 using LizeriumFindChanges.Components;
@@ -19,21 +19,11 @@ namespace LizeriumFindChanges.Services
         /// <param name="beforeDir">До</param>
         /// <param name="afterDir">После</param>
         /// <returns>ChangesData</returns>
-        public async Task<ChangesData> CompareAndLogChangesExtended(string beforeDir, string afterDir)
+        public async Task<ChangesData> CompareAndLogChangesExtended(string beforeDir, string afterDir, bool detectMoves = true)
         {
-            try
-            {
-                var result = new List<FileChange>();
-                // Сначала сравниваем директории
-                result.AddRange(CompareDirectories(beforeDir, afterDir));
-                // Потом сравниваем файлы
-                result.AddRange(await CompareFiles(beforeDir, afterDir));
-                return new ChangesData() { Files = result };
-            }
-            catch (Exception ex)
-            {
-                return new ChangesData() { };
-            }
+            var result = CompareDirectories(beforeDir, afterDir);
+            result.AddRange(await Task.Run(() => CompareFiles(beforeDir, afterDir, detectMoves)));
+            return new ChangesData { Files = result };
         }
 
         /// <summary>
@@ -121,7 +111,7 @@ namespace LizeriumFindChanges.Services
         /// <param name="beforeDir">Сравниваемая директория</param>
         /// <param name="afterDir">С чем сравнием</param>
         /// <returns>List<FileChange></returns>
-        private async Task<List<FileChange>> CompareFiles(string beforeDir, string afterDir)
+        private List<FileChange> CompareFiles(string beforeDir, string afterDir, bool detectMoves)
         {
             var beforeFiles = EnumerateGamePaths(beforeDir, directories: false)
                 .ToDictionary(f => Path.GetRelativePath(beforeDir, f), f => f);
@@ -160,7 +150,7 @@ namespace LizeriumFindChanges.Services
             }
             index = 0;
             // Обнаружение удалённых
-            var beforeMatchesList = beforeFiles.Keys.Except(matchedBefore);
+            var beforeMatchesList = beforeFiles.Keys.Except(matchedBefore).ToList();
             foreach (var before in beforeMatchesList)
             {
                 index++;
@@ -168,14 +158,18 @@ namespace LizeriumFindChanges.Services
                 result.Add(new FileChange { Path = before, Type = ChangeType.Deleted, IsDirectory = false });
             }
             index = 0;
-            var afterMatchesList = afterFiles.Keys.Except(matchedAfter);
+            var afterMatchesList = afterFiles.Keys.Except(matchedAfter).ToList();
             // Обнаружение новых
             foreach (var after in afterMatchesList)
             {
                 index++;
                 Console.WriteLine($"[#] scan new and retranslate files - {index}/{afterMatchesList.Count()}");
                 var newFilePath = afterFiles[after];
-                var newFileBytes = await File.ReadAllBytesAsync(newFilePath);
+                if (!detectMoves)
+                {
+                    result.Add(new FileChange { Path = after, Type = ChangeType.Added, IsDirectory = false });
+                    continue;
+                }
 
                 // Пытаемся найти перемещённый файл
                 var oldMatch = beforeFiles.FirstOrDefault(p =>
@@ -210,7 +204,18 @@ namespace LizeriumFindChanges.Services
         /// <returns></returns>
         private bool FilesAreEqual(string filePath1, string filePath2)
         {
-            return File.ReadAllBytes(filePath1).SequenceEqual(File.ReadAllBytes(filePath2));
+            using var left = File.OpenRead(filePath1);
+            using var right = File.OpenRead(filePath2);
+            if (left.Length != right.Length) return false;
+            Span<byte> a = stackalloc byte[8192];
+            Span<byte> b = stackalloc byte[8192];
+            while (left.Position < left.Length)
+            {
+                int count = left.ReadAtLeast(a, a.Length, throwOnEndOfStream: false);
+                right.ReadExactly(b[..count]);
+                if (!a[..count].SequenceEqual(b[..count])) return false;
+            }
+            return true;
         }
 
         /// <summary>
